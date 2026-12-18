@@ -16,9 +16,11 @@ router.use(autenticar);
 // quedan para todos los roles menos Encuestador.
 router.get('/ml/metricas', verificarRol([0, 1, 2]), prediccionController.obtenerMetricasML);
 router.get('/ml/historicas', verificarRol([0, 1, 2]), prediccionController.obtenerPrediccionesHistoricas);
-// Generar una predicción (simulador / proyección por rango): Super Administrador e Investigador.
-router.post('/predict', verificarRol([0, 2]), prediccionController.predecir);
-router.post('/predecir-rango', verificarRol([0, 2]), prediccionController.predecirRango);
+// Generar/consultar una predicción (proyección por rango): operación de SOLO LECTURA (corre el
+// modelo ya entrenado, no modifica datos ni re-entrena), por eso la usan los tres roles que
+// analizan resultados — Super Administrador, Administrador e Investigador. Encuestador queda fuera.
+router.post('/predict', verificarRol([0, 1, 2]), prediccionController.predecir);
+router.post('/predecir-rango', verificarRol([0, 1, 2]), prediccionController.predecirRango);
 // Entrenar el modelo es una operación pesada y de administración: solo Super Administrador
 router.post('/entrenar', verificarRol([0]), prediccionController.entrenarModelo);
 
