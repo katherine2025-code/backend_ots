@@ -136,6 +136,37 @@ const obtenerEstadisticas = async (req, res) => {
     }
 };
 
+// Ocupación REAL promedio por feriado para un AÑO dado. Sirve para comparar, en la pantalla de
+// Predicciones, el dato real de un año (ej. 2026) contra el pronóstico del modelo para el siguiente.
+// Usa el mismo "feriado efectivo" (propio o inferido por fecha) que el resto de la pantalla.
+const obtenerOcupacionPorFeriadoAnio = async (req, res) => {
+    try {
+        const anio = parseInt(req.query.anio, 10) || new Date().getFullYear();
+        const filas = await sequelize.query(
+            `SELECT feriado, ROUND(AVG(ocupacion_porcentaje), 2) AS promedio, COUNT(*) AS total FROM (
+                SELECT ${FERIADO_EFECTIVO_SQL} AS feriado, o.ocupacion_porcentaje
+                FROM ocupacion_hotelera o
+                WHERE o.habitaciones_totales > 0 AND YEAR(o.fecha) = :anio
+             ) t
+             WHERE feriado IS NOT NULL
+             GROUP BY feriado`,
+            { type: QueryTypes.SELECT, replacements: { anio } }
+        );
+        const porNombre = new Map(filas.map(f => [f.feriado, { promedio: Number(f.promedio), total: Number(f.total) }]));
+        res.json({
+            anio,
+            feriados: NOMBRES_FERIADOS.map(nombre => ({
+                feriado: nombre,
+                promedio: porNombre.has(nombre) ? porNombre.get(nombre).promedio : null,
+                total: porNombre.get(nombre)?.total || 0
+            }))
+        });
+    } catch (error) {
+        console.error('Error al obtener ocupación por feriado/año:', error.message);
+        res.status(500).json({ error: error.message });
+    }
+};
+
 // Obtener ocupación por hotel
 const obtenerPorHotel = async (req, res) => {
     try {
@@ -153,6 +184,7 @@ const obtenerPorHotel = async (req, res) => {
 module.exports = {
     obtenerTodas,
     obtenerFeriados,
+    obtenerOcupacionPorFeriadoAnio,
     obtenerEstadisticas,
     obtenerPorHotel
 };
